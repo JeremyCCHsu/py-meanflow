@@ -33,7 +33,7 @@ class MeanFlow(nn.Module):
         for i in range(len(self.ema_decays)):
             update_ema_net(self.net, self._modules[f"net_ema{i + 1}"], num_updates)
 
-    def forward_with_loss(self, x, aug_cond):
+    def forward_with_loss(self, x, aug_cond, **kwargs):
 
         device = x.device
         e = torch.randn_like(x).to(device)
