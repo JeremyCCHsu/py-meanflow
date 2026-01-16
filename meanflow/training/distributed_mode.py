@@ -5,6 +5,7 @@
 # LICENSE file in the root directory of this source tree.
 import os
 from datetime import timedelta
+import inspect
 
 import torch
 import torch.distributed as dist
@@ -64,18 +65,24 @@ def init_distributed_mode(args):
     args.distributed = True
 
     torch.cuda.set_device(args.gpu)
-    args.dist_backend = "gloo"
+    args.dist_backend = "nccl"
     print(
         "| distributed init (rank {}): {}, gpu {}".format(
             args.rank, args.dist_url, args.gpu
         ),
         flush=True,
     )
-    torch.distributed.init_process_group(
+    init_kwargs = dict(
         backend=args.dist_backend,
         init_method=args.dist_url,
         world_size=args.world_size,
         rank=args.rank,
         timeout=timedelta(hours=1),
     )
-    torch.distributed.barrier()
+    if "device_id" in inspect.signature(dist.init_process_group).parameters:
+        init_kwargs["device_id"] = torch.device(f"cuda:{args.gpu}")
+    dist.init_process_group(**init_kwargs)
+    try:
+        torch.distributed.barrier(device_ids=[args.gpu])
+    except TypeError:
+        torch.distributed.barrier()

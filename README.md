@@ -10,6 +10,7 @@ This is a PyTorch+GPU re-implementation for the CIFAR-10 experiments in [Mean Fl
 ## Installation
 
 This repo was tested in PyTorch 2.7.1 and uses `torch.compile`. Compilation may depend on PyTorch versions.
+(jeremy: Beware of your machine's CUDA version, e.g. 12.9 doesn't work with PyTorch 2.7)
 
 ```
 conda env create -f environment.yml
