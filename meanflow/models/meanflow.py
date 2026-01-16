@@ -66,7 +66,7 @@ class MeanFlow(nn.Module):
             loss = loss.mean()  # mean over batch dimension
         
         return loss
-    
+
     def sample(self, samples_shape, net=None, device=None):
         net = net if net is not None else self.net_ema                
 
