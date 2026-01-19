@@ -15,7 +15,6 @@ from models.dit_imf import DiT_iMF
 MODEL_ARCHS = {
     "unet": SongUNet,
     "dit_imf": DiT_iMF,
-
 }
 
 MODEL_CONFIGS = {

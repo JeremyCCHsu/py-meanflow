@@ -1,5 +1,7 @@
 """
+logdir=
 python meanflow/scripts/infer.py  \
+   --output_dir $logdir
     --arch dit_imf   \
     --tr_sampler  v1 \
     --P_mean_t -0.6 \
@@ -19,8 +21,8 @@ from models.model_configs import instantiate_model
 args = get_args_parser().parse_args()
 args.use_edm_aug = True
 args.distributed = False
-chkpt = "tmp2/checkpoint-last.pth"
-checkpoint = torch.load(chkpt, map_location="cpu", weights_only=False)
+
+checkpoint = torch.load(args.output_dir, map_location="cpu", weights_only=False)
 
 model = instantiate_model(args)
 device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -29,7 +31,7 @@ model.to(device)
 model.load_state_dict(checkpoint["model"])
 epoch = checkpoint["epoch"] + 1
 
-nrow = 2
+nrow = 5
 num_samples = nrow**2
 torch.manual_seed(0)
 with torch.no_grad():

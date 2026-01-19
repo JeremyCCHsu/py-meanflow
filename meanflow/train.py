@@ -91,10 +91,6 @@ def get_data_loader(args, is_for_fid):
 
 def main(args):
     distributed_mode.init_distributed_mode(args)
-
-    print(f"Rank: {distributed_mode.get_rank()}")
-    print(f"World Size: {distributed_mode.get_world_size()}")
-
     if distributed_mode.get_rank() == 0:
         logging.basicConfig(
             level=logging.INFO,

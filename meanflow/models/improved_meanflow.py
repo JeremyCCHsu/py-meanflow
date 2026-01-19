@@ -21,7 +21,7 @@ class ImprovedMeanFlow(MeanFlow):
         t, r = t.view(-1, 1, 1, 1), r.view(-1, 1, 1, 1)
 
         z = (1 - t) * x + t * e
-        v = e - x
+        v_tgt = e - x
 
         # define network function with kwargs captured
         def u_func(z, t, r):
@@ -36,15 +36,14 @@ class ImprovedMeanFlow(MeanFlow):
 
         # iMF: Use predicted velocity as tangent
         # v = u(z, t, t) -> r=t => h=0
-        v_tangent = u_func(z, t, t).detach()
-        v_target = v # Straight path target
+        v = u_func(z, t, t).detach()
 
         with torch.amp.autocast("cuda", enabled=False):
-            u_pred, dudt = torch.func.jvp(u_func, (z, t, r), (v_tangent, dtdt, drdt))
+            u_pred, dudt = torch.func.jvp(u_func, (z, t, r), (v, dtdt, drdt))
         
-            u_tgt = (v_target - (t - r) * dudt).detach()
+            V = u_pred + (t - r) * dudt.detach()
 
-            loss = (u_pred - u_tgt)**2
+            loss = (V - v_tgt)**2
             loss = loss.sum(dim=(1, 2, 3))  # squared l2 loss
             
             # adaptive weighting
