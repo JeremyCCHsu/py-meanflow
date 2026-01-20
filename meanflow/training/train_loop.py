@@ -69,7 +69,9 @@ augment_pipe = AugmentPipe(p=0.12, xflip=1e8, yflip=0, scale=1, rotate_frac=0, a
 
 def train_step(model_without_ddp, *args, **kwargs):
     """
-    args: [0] images (B, C, H, W); [1] (B, 6)
+    args: 
+        [0] images (B, C, H, W); 
+        [1] (B, 6)
     kwargs: (dict) class_labels
     """
     loss = model_without_ddp.forward_with_loss(*args, **kwargs)
