@@ -264,9 +264,9 @@ class DiT_iMF(nn.Module):
         """
         x: [B, C, H, W]
         timesteps_tuple: (t, r) or (t, t-r) tuple?
-                         In MeanFlow.forward_with_loss: u_func(z, t, r) gets passed.
-                         But MeanFlow model call is self.net(z, (t, t-r), aug_cond).
-                         So timesteps_tuple is (t, h) where h = t-r.
+            In MeanFlow.forward_with_loss: u_func(z, t, r) gets passed.
+            But MeanFlow model call is self.net(z, (t, t-r), aug_cond).
+            So timesteps_tuple is (t, h) where h = t-r.
         aug_cond: Tensor of augmentation labels or dict.
         class_labels: [B]
         guidance_scale: [B] or float

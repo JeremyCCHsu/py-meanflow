@@ -15,6 +15,7 @@ from models.dit_imf import DiT_iMF
 MODEL_ARCHS = {
     "unet": SongUNet,
     "dit_imf": DiT_iMF,
+    "dit_imf_55m": DiT_iMF,
 }
 
 MODEL_CONFIGS = {
@@ -38,9 +39,27 @@ MODEL_CONFIGS = {
         "mlp_ratio": 4.0,
         "num_classes": 10,
     },
-
+    # ~54M params (estimated) for CIFAR10-sized inputs.
+    "dit_imf_55m": {
+        "input_size": 32,
+        "patch_size": 2,
+        "in_channels": 3,
+        "hidden_size": 416,
+        "depth": 16,
+        "num_heads": 8,
+        "mlp_ratio": 4.0,
+        "num_classes": 10,
+    },
 }
-
+# iMF Configs for ImageNet 256x256 (Tab. 2 in iMF paper)
+# iMF/MF
+# config | depth    | width     | #params (M)
+# B      |   12     |  768      |  89/131
+# M      |   24/16  |  768/1024 | 174/308
+# L      |   32/24  | 1024      | 409/459
+# XL     |   48/28  | 1024/1152 | 610/676
+# *number of params of MF are all larger.
+# *their MF config for CIFAR10 seems to be different (~55M in App. A); width=128.
 
 def instantiate_model(args) -> nn.Module:
     architechture = args.arch
@@ -54,7 +73,7 @@ def instantiate_model(args) -> nn.Module:
     if args.use_edm_aug:
         configs['augment_dim'] = 6
     
-    if architechture == "dit_imf":
+    if architechture in {"dit_imf", "dit_imf_55m"}:
         # Remove unet specific configs if present or ensure they are compatible
         # configs are strictly from MODEL_CONFIGS, so we are safe.
         # But instantiating DiT_iMF doesn't need augment_dim in this specific implementation 

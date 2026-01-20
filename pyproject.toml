@@ -13,6 +13,7 @@ dependencies = [
     "torchmetrics[image]",
     "torchvision",
     "tensorboard",
+    "gdown>=5.2.1",
 ]
 
 [build-system]
