@@ -39,7 +39,11 @@ nrow = 10
 num_samples = nrow**2
 torch.manual_seed(0)
 with torch.no_grad():
-    imgs = model.sample(samples_shape=(num_samples, 3, 32, 32), net=model.net_ema1, device=device)
+    imgs = model.sample(
+        samples_shape=(num_samples, 3, 32, 32), 
+        net=model.net_ema, 
+        device=device
+    )
 
 imgs = torch.clamp(imgs * 0.5 + 0.5, min=0.0, max=1.0)
 imgs = torch.floor(imgs * 255)

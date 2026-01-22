@@ -101,7 +101,7 @@ def train_one_epoch(
     model_without_ddp = model if not isinstance(model, DistributedDataParallel) else model.module
 
     tic = time.time()
-    for data_iter_step, (samples, index) in enumerate(data_loader):
+    for data_iter_step, (samples, index) in enumerate(data_loader, 1):
         steps = data_iter_step + len(data_loader) * epoch  # global step
 
         optimizer.zero_grad()            
@@ -143,7 +143,7 @@ def train_one_epoch(
 
         lr = optimizer.param_groups[0]["lr"]
         lr_schedule.step()  # per-iteration lr
-        if (steps + 1) % args.log_per_step == 0:
+        if steps % args.log_per_step == 0:
             loss_ave = batch_loss.compute().detach().cpu().numpy() # logging only
             sec_per_iter = batch_time.compute()
             batch_time.reset()

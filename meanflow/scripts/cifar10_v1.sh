@@ -1,6 +1,8 @@
+logdir=ckpts/reproduce-MF
+mkdir -p $logdir
 torchrun --standalone --nproc_per_node=8 --master_port=12345 \
-    train.py \
-    --output_dir=./tmp \
+    meanflow/train.py \
+    --output_dir=$logdir \
     --dataset=cifar10 \
     --batch_size=128 \
     --lr=0.0006 \
@@ -17,4 +19,5 @@ torchrun --standalone --nproc_per_node=8 --master_port=12345 \
     --norm_p 0.75 \
     --ratio 0.75 \
     --dropout 0.2 \
-    --use_edm_aug
+    --use_edm_aug \
+    > $logdir/all.log 2>&1

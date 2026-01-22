@@ -280,16 +280,13 @@ class DiT_iMF(nn.Module):
         r = t - h # Reconstruct r
 
         # Conditions
-        # t
         t_tokens = self.t_embedder(t).view(-1, self.num_t_tokens, self.hidden_size)
-        # r
         r_tokens = self.r_embedder(r).view(-1, self.num_r_tokens, self.hidden_size)
         
         # Class
         if class_labels is None:
             # Default to null class
-            class_labels = torch.full((x.shape[0],), self.num_classes, device=device, dtype=torch.long)
-        
+            class_labels = torch.full((x.shape[0],), self.num_classes, device=device, dtype=torch.long)                
         # Embedding
         # If class_labels has dropout applied externally, some might be self.num_classes
         c_tokens = self.class_embedder(class_labels).view(-1, self.num_class_tokens, self.hidden_size)
@@ -299,7 +296,6 @@ class DiT_iMF(nn.Module):
             guidance_scale = torch.ones_like(t) # Default 1.0
         elif isinstance(guidance_scale, float):
              guidance_scale = torch.full_like(t, guidance_scale)
-        
         w_tokens = self.w_embedder(guidance_scale).view(-1, self.num_w_tokens, self.hidden_size)
         
         # Collect Conditions
@@ -335,4 +331,3 @@ class DiT_iMF(nn.Module):
         x_img = x_img.reshape(-1, c, h * p, w * p)
         
         return x_img
-
