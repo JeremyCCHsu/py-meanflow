@@ -14,6 +14,7 @@ from models.dit_imf import DiT_iMF
 
 MODEL_ARCHS = {
     "unet": SongUNet,
+    "unet_10m": SongUNet,
     "dit_imf": DiT_iMF,
     "dit_imf_55m": DiT_iMF,
 }
@@ -26,6 +27,19 @@ MODEL_CONFIGS = {
         "channel_mult_noise": 2,
         "resample_filter": [1, 3, 3, 1],
         "channel_mult": [2, 2, 2],
+        "encoder_type": "standard",
+        "decoder_type": "standard",
+    },
+    "unet_10m": {
+        "img_resolution": 32,
+        "in_channels": 3,
+        "out_channels": 3,
+        "channel_mult_noise": 2,
+        "resample_filter": [1, 3, 3, 1],
+        "channel_mult": [1, 2, 2],
+        "model_channels": 64,
+        "num_blocks": 3,
+        "attn_resolutions": [16],
         "encoder_type": "standard",
         "decoder_type": "standard",
     },
