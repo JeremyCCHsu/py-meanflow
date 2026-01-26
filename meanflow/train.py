@@ -158,7 +158,8 @@ def main(args):
         model_without_ddp.net.parameters(),  # only the "net" parameters
         lr=args.lr,
         betas=args.optimizer_betas,
-        weight_decay=0.0
+        weight_decay=0.0,
+        eps=1e-10,
     )
 
     warmup_iters = args.warmup_epochs * len(data_loader_train)

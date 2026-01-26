@@ -57,3 +57,24 @@ def load_model(args, model_without_ddp, optimizer, lr_schedule):
             args.start_epoch = checkpoint["epoch"] + 1
             logging.info(f"Start epoch set to {args.start_epoch}")
             logging.info("With optim & sched!")
+            if "args" in checkpoint and hasattr(checkpoint["args"], "lr"):
+                ckpt_lr = checkpoint["args"].lr
+                if args.lr != ckpt_lr:
+                    logging.info(
+                        f"Overriding resumed lr from {ckpt_lr:.6g} to {args.lr:.6g}"
+                    )
+                    for group in optimizer.param_groups:
+                        group["lr"] = args.lr
+                        if "initial_lr" in group:
+                            group["initial_lr"] = args.lr
+                    # Keep scheduler progress but update base lr references.
+                    if hasattr(lr_schedule, "base_lrs"):
+                        lr_schedule.base_lrs = [args.lr for _ in optimizer.param_groups]
+                    if hasattr(lr_schedule, "_last_lr"):
+                        lr_schedule._last_lr = [args.lr for _ in optimizer.param_groups]
+                    if hasattr(lr_schedule, "schedulers"):
+                        for sched in lr_schedule.schedulers:
+                            if hasattr(sched, "base_lrs"):
+                                sched.base_lrs = [args.lr for _ in optimizer.param_groups]
+                            if hasattr(sched, "_last_lr"):
+                                sched._last_lr = [args.lr for _ in optimizer.param_groups]
