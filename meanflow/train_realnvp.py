@@ -19,6 +19,7 @@ from training import distributed_mode
 from training.data_transform import get_transform_cifar
 from training.eval_loop import eval_model
 from training.load_and_save import load_model, save_model
+from models.ema import init_ema, update_ema_net
 import models.rng as rng
 
 torch.set_float32_matmul_precision("high")
@@ -66,11 +67,48 @@ def build_model(args):
         hidden_channels=args.hidden_channels,
         scale=args.scale,
         alpha=args.logit_alpha,
+        s_clip=args.s_clip,
     )
+
+def print_model(model: torch.nn.Module):
+    logger.info("=" * 91)
+    num_params = 0
+    for name, param in model.named_parameters():
+        if param.requires_grad:
+            num_params += param.numel()
+            logger.info(f"{name:48} | {str(list(param.shape)):24} | std: {param.std().item():.6f}")
+    logger.info("=" * 91)
+    logger.info(f"Total params: {num_params}")
+
+
+def init_ema_nets(model_without_ddp: torch.nn.Module, args):
+    # Track updates inside the checkpoint.
+    if not hasattr(model_without_ddp, "num_updates"):
+        model_without_ddp.register_buffer("num_updates", torch.tensor(0))
+
+    net_ema = init_ema(model_without_ddp, build_model(args), args.ema_decay)
+    model_without_ddp.add_module("net_ema", net_ema)
+
+    ema_decays = list(args.ema_decays) if args.ema_decays is not None else []
+    for i, ema_decay in enumerate(ema_decays):
+        model_without_ddp.add_module(
+            f"net_ema{i + 1}",
+            init_ema(model_without_ddp, build_model(args), ema_decay),
+        )
+    model_without_ddp.ema_decays = ema_decays
+
+
+def update_ema(model_without_ddp: torch.nn.Module):
+    model_without_ddp.num_updates += 1
+    num_updates = model_without_ddp.num_updates
+    update_ema_net(model_without_ddp, model_without_ddp.net_ema, num_updates)
+    for i in range(len(model_without_ddp.ema_decays)):
+        update_ema_net(model_without_ddp, model_without_ddp._modules[f"net_ema{i + 1}"], num_updates)
 
 
 def train_one_epoch(
     model: torch.nn.Module,
+    model_without_ddp: torch.nn.Module,
     data_loader,
     optimizer: torch.optim.Optimizer,
     lr_schedule: torch.optim.lr_scheduler.LRScheduler,
@@ -97,7 +135,10 @@ def train_one_epoch(
         samples = samples.to(device, non_blocking=True)
         nll, bpd = model(samples)
         nll.backward()
+        if args.grad_clip > 0:
+            torch.nn.utils.clip_grad_norm_(model_without_ddp.parameters(), args.grad_clip)
         optimizer.step()
+        update_ema(model_without_ddp)
         lr_schedule.step()
 
         nll_meter.update(float(nll.item()))
@@ -168,6 +209,12 @@ def main(args):
         )
         model_without_ddp = model.module
 
+    init_ema_nets(model_without_ddp, args)
+    model_without_ddp.net_ema.to(device)
+    for i in range(len(model_without_ddp.ema_decays)):
+        model_without_ddp._modules[f"net_ema{i + 1}"].to(device)
+    print_model(model_without_ddp)
+
     optimizer = torch.optim.Adam(
         model_without_ddp.parameters(),
         lr=args.lr,
@@ -204,6 +251,7 @@ def main(args):
         if not args.eval_only:
             train_one_epoch(
                 model=model,
+                model_without_ddp=model_without_ddp,
                 data_loader=data_loader_train,
                 optimizer=optimizer,
                 lr_schedule=lr_schedule,
@@ -229,17 +277,49 @@ def main(args):
                 )
                 logging.info(f"Saved checkpoint to {args.output_dir}")
 
+            net_eval = model_without_ddp.net_ema
+            ema_decay = net_eval.ema_decay
             eval_stats = eval_model(
                 model=model,
-                net_ema=model_without_ddp,
+                net_ema=net_eval,
                 data_loader=data_loader_fid,
                 device=device,
                 epoch=epoch,
                 args=args,
-                suffix="_realnvp",
+                suffix=f"_ema{ema_decay}",
             )
             if log_writer is not None and "fid" in eval_stats:
-                logging.info(f"Eval {epoch + 1} epochs finished: FID: {eval_stats['fid']}")
+                logging.info(f"Eval {epoch + 1} epochs finished: FID_ema{ema_decay}: {eval_stats['fid']}")
+                log_writer.add_scalar(f"FID_ema{ema_decay}", eval_stats["fid"], epoch + 1)
+
+            for i in range(len(model_without_ddp.ema_decays)):
+                net_eval = model_without_ddp._modules[f"net_ema{i + 1}"]
+                ema_decay = net_eval.ema_decay
+                eval_stats = eval_model(
+                    model=model,
+                    net_ema=net_eval,
+                    data_loader=data_loader_fid,
+                    device=device,
+                    epoch=epoch,
+                    args=args,
+                    suffix=f"_ema{ema_decay}",
+                )
+                if log_writer is not None and "fid" in eval_stats:
+                    logging.info(f"Eval {epoch + 1} epochs finished: FID_ema{ema_decay}: {eval_stats['fid']}")
+                    log_writer.add_scalar(f"FID_ema{ema_decay}", eval_stats["fid"], epoch + 1)
+
+            net_eval = model_without_ddp
+            eval_stats = eval_model(
+                model=model,
+                net_ema=net_eval,
+                data_loader=data_loader_fid,
+                device=device,
+                epoch=epoch,
+                args=args,
+                suffix="_noema",
+            )
+            if log_writer is not None and "fid" in eval_stats:
+                logging.info(f"Eval {epoch + 1} epochs finished: FID w/o ema: {eval_stats['fid']}")
                 log_writer.add_scalar("FID", eval_stats["fid"], epoch + 1)
 
         if args.test_run or args.eval_only:
@@ -258,6 +338,8 @@ if __name__ == "__main__":
     parser.add_argument("--hidden_channels", default=64, type=int, help="Hidden channels in s/t nets.")
     parser.add_argument("--scale", default=2.0, type=float, help="Scale for tanh outputs in coupling layers.")
     parser.add_argument("--logit_alpha", default=1e-5, type=float, help="Alpha for logit transform.")
+    parser.add_argument("--s_clip", default=5.0, type=float, help="Clamp on s outputs for stability.")
+    parser.add_argument("--grad_clip", default=1.0, type=float, help="Global grad norm clip (0 to disable).")
     args = parser.parse_args()
     if args.output_dir:
         Path(args.output_dir).mkdir(parents=True, exist_ok=True)

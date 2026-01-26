@@ -7,9 +7,9 @@ source .venv/bin/activate
 ckpt_dir=ckpts
 bz=128
 warmup=200
-
+lr=5e-5
 # ~10.02M params: n_levels=4, n_checkerboard=4, n_channel=4, hidden_channels=296
-logdir=$ckpt_dir/realnvp_10m-bz$bz-wu$warmup
+logdir=$ckpt_dir/realnvp_10m-bz$bz-wu$warmup-lr$lr
 
 mkdir -p $logdir
 idx=0
@@ -34,10 +34,14 @@ meanflow/train_realnvp.py \
   --compute_fid \
   --eval_frequency 50 \
   --log_per_step 100 \
+  --ema_decay 0.9999 \
+  --ema_decays 0.9996 0.99995 \
   --n_levels 4 \
   --n_checkerboard 4 \
   --n_channel 4 \
   --hidden_channels 296 \
-  --scale 2.0 \
+  --scale 1.0 \
   --logit_alpha 1e-5 \
+  --s_clip 4.0 \
+  --grad_clip 1.0 \
   > $log 2>&1

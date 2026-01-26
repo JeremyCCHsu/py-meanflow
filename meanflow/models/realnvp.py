@@ -47,12 +47,14 @@ class AffineCoupling(nn.Module):
         mask_type: str,
         mask_parity: int,
         scale: float = 2.0,
+        s_clip: float = 5.0,
     ):
         super().__init__()
         self.in_channels = in_channels
         self.mask_type = mask_type
         self.mask_parity = mask_parity
         self.scale = scale
+        self.s_clip = s_clip
         self.st_net = STNet(in_channels, hidden_channels)
 
     def _mask(self, x: torch.Tensor) -> torch.Tensor:
@@ -81,6 +83,8 @@ class AffineCoupling(nn.Module):
         st = self.st_net(x_masked)
         s, t = st.chunk(2, dim=1)
         s = torch.tanh(s) * self.scale
+        if self.s_clip is not None:
+            s = torch.clamp(s, -self.s_clip, self.s_clip)
         y = x_masked + (1.0 - mask) * (x * torch.exp(s) + t)
         logdet = ((1.0 - mask) * s).sum(dim=(1, 2, 3))
         return y, logdet
@@ -91,6 +95,8 @@ class AffineCoupling(nn.Module):
         st = self.st_net(y_masked)
         s, t = st.chunk(2, dim=1)
         s = torch.tanh(s) * self.scale
+        if self.s_clip is not None:
+            s = torch.clamp(s, -self.s_clip, self.s_clip)
         x_unmasked = (y * (1.0 - mask) - t) * torch.exp(-s)
         x = y_masked + (1.0 - mask) * x_unmasked
         logdet = -((1.0 - mask) * s).sum(dim=(1, 2, 3))
@@ -113,6 +119,7 @@ class RealNVP(nn.Module):
         hidden_channels: int = 64,
         scale: float = 2.0,
         alpha: float = 1e-5,
+        s_clip: float = 5.0,
     ):
         super().__init__()
         assert image_size % (2**n_levels) == 0, "image_size must be divisible by 2**n_levels"
@@ -124,6 +131,7 @@ class RealNVP(nn.Module):
         self.hidden_channels = hidden_channels
         self.scale = scale
         self.alpha = alpha
+        self.s_clip = s_clip
         self.data_dim = in_channels * image_size * image_size
 
         self.checkerboard_layers = nn.ModuleList()
@@ -141,6 +149,7 @@ class RealNVP(nn.Module):
                         mask_type="checkerboard",
                         mask_parity=i % 2,
                         scale=scale,
+                        s_clip=s_clip,
                     )
                 )
             self.checkerboard_layers.append(checkerboard)
@@ -155,6 +164,7 @@ class RealNVP(nn.Module):
                         mask_type="channel",
                         mask_parity=i % 2,
                         scale=scale,
+                        s_clip=s_clip,
                     )
                 )
             self.channel_layers.append(channelwise)
@@ -168,6 +178,8 @@ class RealNVP(nn.Module):
     def _logit_transform(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         x = (x * 255.0 + torch.rand_like(x)) / 256.0
         x = self.alpha + (1.0 - 2.0 * self.alpha) * x
+        eps = 1e-6
+        x = torch.clamp(x, min=self.alpha + eps, max=1.0 - self.alpha - eps)
         logit = torch.log(x) - torch.log(1.0 - x)
         const = math.log(1.0 - 2.0 * self.alpha)
         logdet = (const - torch.log(x) - torch.log(1.0 - x)).sum(dim=(1, 2, 3))
