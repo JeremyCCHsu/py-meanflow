@@ -51,12 +51,17 @@ class MeanFlow(nn.Module):
         dtdt = torch.ones_like(t)
         drdt = torch.zeros_like(r)
 
-        with torch.amp.autocast("cuda", enabled=False):
-            u_pred, dudt = torch.func.jvp(u_func, (z, t, r), (v, dtdt, drdt))
-        
-            u_tgt = (v - (t - r) * dudt).detach()
+        # iMF
+        if "use_imf" in kwargs and kwargs["use_imf"]:
+            v_t = u_func(z, t, t)
+        else:
+            v_t = v
 
-            loss = (u_pred - u_tgt)**2
+        with torch.amp.autocast("cuda", enabled=False):
+            u_pred, dudt = torch.func.jvp(u_func, (z, t, r), (v_t, dtdt, drdt))
+        
+            V = u_pred + (t - r) * dudt.detach()
+            loss = (V - v)**2
             loss = loss.sum(dim=(1, 2, 3))  # squared l2 loss
             
             # adaptive weighting
