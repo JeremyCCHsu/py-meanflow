@@ -208,6 +208,7 @@ class RealNVP(nn.Module):
 
     def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         x, logdet = self._logit_transform(x)
+        logdet = logdet.double()
 
         z_list = []
         for level in range(self.n_levels):
@@ -223,9 +224,9 @@ class RealNVP(nn.Module):
                 z_list.append(z)
         z_list.append(x)
 
-        log_pz = torch.zeros_like(logdet)
+        log_pz = torch.zeros_like(logdet, dtype=torch.float64)
         for z in z_list:
-            log_pz = log_pz + self._base_log_prob(z)
+            log_pz = log_pz + self._base_log_prob(z).double()
 
         log_prob = log_pz + logdet
         nll = -log_prob.mean()
